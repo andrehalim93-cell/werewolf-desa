@@ -159,7 +159,7 @@ app.post('/api/register', async (req, res) => {
   ROOMS[code] = { code, hostId: socket.id, players: [], log: [], nightActions: {}, votes: {}, werewolfChat: [], lobbyChat: [], phase: 'lobby', timeLeft: 0, config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)), cupidDone: false, voiceUsers: [], silenced: {} };
   ROOMS[code].players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
   // SELALU PUBLIK, gak ada private lagi
-  publicRooms[code] = { code, name: roomName || ('Desa '+name), host: name, players:[socket.id], maxPlayers: maxPlayers||8, isPrivate: false, createdAt: Date.now() };
+  publicRooms[code] = { code, name: roomName || ('Desa '+name), host: name, players:[socket.id], maxPlayers: maxPlayers||15, isPrivate: false, createdAt: Date.now() };
   socket.join(code);
   socket.emit('roomCreated', { code, config: ROOMS[code].config });
   io.to(code).emit('updateLobby', ROOMS[code]);
@@ -176,6 +176,7 @@ app.post('/api/register', async (req, res) => {
   let room = ROOMS[code]; if (!room) return socket.emit('errorMsg', 'Desa sudah tidak ada / sudah mulai!');
   if (!name) return socket.emit('errorMsg', 'Nama dulu!');
   if (room.phase !== 'lobby') return socket.emit('errorMsg', 'Game sudah mulai!');
+  if (room.players.length >= (publicRooms[code]?.maxPlayers || 15)) return socket.emit('errorMsg', 'Desa sudah penuh! (15/15)');
   if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return socket.emit('errorMsg', `Nama "${name}" sudah dipakai!`);
   room.players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
   if(publicRooms[code] && !publicRooms[code].players.includes(socket.id)) publicRooms[code].players.push(socket.id);

@@ -191,6 +191,7 @@ app.post('/api/register', async (req, res) => {
       if (room.players.length < 3) return socket.emit('errorMsg', 'Minimal 3 pemain!');
       if (room.players.length > 15) return socket.emit('errorMsg', 'Maksimal 15 pemain!');
       if(publicRooms[code]) delete publicRooms[code];
+      io.emit('publicRoomsUpdate', Object.values(publicRooms).filter(r=>!r.isPrivate));
       doStartGame(room);
     });
   
@@ -281,15 +282,25 @@ app.post('/api/register', async (req, res) => {
       io.to(code).emit('showAd', { image, duration: dur, caption: cap, from: room.players.find(p=>p.id===socket.id)?.name || 'HOST' });
     });
   
-    socket.on('disconnect', ()=>{
-      for(let code in ROOMS){
-        let room = ROOMS[code];
-        room.players = room.players.filter(p=>p.id!==socket.id);
-        if(publicRooms[code]) publicRooms[code].players = publicRooms[code].players.filter(id=>id!==socket.id);
-        io.to(code).emit('updateLobby', room);
-      }
-    });
-  });
+socket.on('disconnect', ()=>{
+  // 1. Buang orang yang disconnect dari semua desa
+  for(let code in ROOMS){
+    let room = ROOMS[code];
+    room.players = room.players.filter(p=>p.id!==socket.id);
+    if(publicRooms[code]) publicRooms[code].players = publicRooms[code].players.filter(id=>id!==socket.id);
+    io.to(code).emit('updateLobby', room);
+  }
+  // 2. Hapus desa yang udah kosong (0 pemain)
+  for(let code in ROOMS){
+    if(ROOMS[code].players.length===0){
+      delete ROOMS[code];
+      delete publicRooms[code];
+    }
+  }
+  // 3. Kasih tau semua orang, list desa udah update
+  io.emit('publicRoomsUpdate', Object.values(publicRooms).filter(r=>!r.isPrivate));
+});
+});
   
   const PORT = process.env.PORT || 3000;
   server.listen(PORT, '0.0.0.0', () => console.log('🐺 ONLINE di port ' + PORT));

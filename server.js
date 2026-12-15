@@ -153,30 +153,37 @@ app.post('/api/register', async (req, res) => {
   }
   
   io.on('connection', socket => {
-    socket.on('createRoom', ({ name, isPrivate, maxPlayers, roomName }) => {
-      name = cleanName(name); if(!name) return socket.emit('errorMsg', 'Nama dulu!');
-      let code = Math.random().toString(36).substring(2, 6).toUpperCase();
-      ROOMS[code] = { code, hostId: socket.id, players: [], log: [], nightActions: {}, votes: {}, werewolfChat: [], lobbyChat: [], phase: 'lobby', timeLeft: 0, config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)), cupidDone: false, voiceUsers: [], silenced: {} };
-      ROOMS[code].players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
-      publicRooms[code] = { code, name: roomName || ('Desa '+code), host: name, players:[socket.id], maxPlayers: maxPlayers||8, isPrivate: !!isPrivate, createdAt: Date.now() };
-      socket.join(code);
-      socket.emit('roomCreated', { code, config: ROOMS[code].config });
-      io.to(code).emit('updateLobby', ROOMS[code]);
-    });
+ socket.on('createRoom', ({ name, maxPlayers, roomName }) => {
+  name = cleanName(name); if(!name) return socket.emit('errorMsg', 'Nama dulu!');
+  let code = Math.random().toString(36).substring(2, 6).toUpperCase();
+  ROOMS[code] = { code, hostId: socket.id, players: [], log: [], nightActions: {}, votes: {}, werewolfChat: [], lobbyChat: [], phase: 'lobby', timeLeft: 0, config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)), cupidDone: false, voiceUsers: [], silenced: {} };
+  ROOMS[code].players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
+  // SELALU PUBLIK, gak ada private lagi
+  publicRooms[code] = { code, name: roomName || ('Desa '+name), host: name, players:[socket.id], maxPlayers: maxPlayers||8, isPrivate: false, createdAt: Date.now() };
+  socket.join(code);
+  socket.emit('roomCreated', { code, config: ROOMS[code].config });
+  io.to(code).emit('updateLobby', ROOMS[code]);
+  // KASIH TAU SEMUA ORANG ADA ROOM BARU
+  io.emit('publicRoomsUpdate', Object.values(publicRooms).filter(r=>!r.isPrivate));
+});
+
+  socket.on('getPublicRooms', () => {
+  socket.emit('publicRoomsUpdate', Object.values(publicRooms).filter(r=>!r.isPrivate));
+});
   
     socket.on('joinRoom', ({ code, name }) => {
-      code = (code || '').toUpperCase(); name = cleanName(name);
-      let room = ROOMS[code]; if (!room) return socket.emit('errorMsg', 'Kode salah');
-      if (!name) return socket.emit('errorMsg', 'Nama dulu!');
-      if (room.phase !== 'lobby') return socket.emit('errorMsg', 'Game sudah mulai!');
-      if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return socket.emit('errorMsg', `Nama "${name}" sudah dipakai!`);
-      if (room.players.some(p => p.id === socket.id)) return socket.emit('errorMsg', 'Kamu sudah di room ini!');
-      room.players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
-      if(publicRooms[code] && !publicRooms[code].players.includes(socket.id)) publicRooms[code].players.push(socket.id);
-      socket.join(code);
-      socket.emit('joinedRoom', { code, config: room.config });
-      io.to(code).emit('updateLobby', room);
-    });
+  code = (code || '').toUpperCase(); name = cleanName(name);
+  let room = ROOMS[code]; if (!room) return socket.emit('errorMsg', 'Desa sudah tidak ada / sudah mulai!');
+  if (!name) return socket.emit('errorMsg', 'Nama dulu!');
+  if (room.phase !== 'lobby') return socket.emit('errorMsg', 'Game sudah mulai!');
+  if (room.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return socket.emit('errorMsg', `Nama "${name}" sudah dipakai!`);
+  room.players.push({ id: socket.id, name, role: null, alive: true, lover: null, witchHeal: true, witchPoison: true, bodyguardLastTarget: null });
+  if(publicRooms[code] && !publicRooms[code].players.includes(socket.id)) publicRooms[code].players.push(socket.id);
+  socket.join(code);
+  socket.emit('joinedRoom', { code, config: room.config });
+  io.to(code).emit('updateLobby', room);
+  io.emit('publicRoomsUpdate', Object.values(publicRooms).filter(r=>!r.isPrivate));
+});
   
     socket.on('startGame', ({ code }) => {
       let room = ROOMS[code]; if (!room || room.hostId !== socket.id) return;

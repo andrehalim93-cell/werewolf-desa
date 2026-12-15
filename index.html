@@ -590,7 +590,19 @@ function showAnnouncement(a){ if(!a) return; let banner=el('announceBanner'); ba
 socket.on('connect', ()=>{ socketConnected=true; let s=el('connStatus'); s.classList.add('ok'); s.innerText='🟢 Tersambung ke server - siap main!'; setTimeout(()=>{ s.style.display='none'; },2500); });
 socket.on('disconnect', ()=>{ socketConnected=false; let s=el('connStatus'); s.style.display='block'; s.classList.remove('ok'); s.innerText='🔴 Putus dari server! Lagi nyambung ulang...'; });
 socket.on('reconnect', ()=>{ let s=el('connStatus'); s.classList.add('ok'); s.innerText='🟢 Nyambung lagi!'; setTimeout(()=>{ s.style.display='none'; },2000); });
-function createRoom(){ myName=el('nameInput').value.trim(); if(!myName){ showHomeError('Isi nama dulu!'); return; } if(!socketConnected){ showHomeError('Belum nyambung ke server! Tunggu bentar, Render lagi bangun...'); return; } let b=el('btnCreate'); b.disabled=true; b.innerText='⏳ Bikin Desa...'; socket.emit('createRoom',{name:myName}); setTimeout(()=>{ b.disabled=false; b.innerText='🏠 BUAT DESA'; },3000); }
+function createRoom(){
+  myName=el('nameInput').value.trim();
+  if(!myName){ showHomeError('Isi nama dulu!'); return; }
+  if(!socketConnected){ showHomeError('Belum nyambung ke server! Tunggu bentar...'); return; }
+  socket.emit('createRoom',{name:myName, isPrivate:false, maxPlayers:8, roomName:'Desa '+myName});
+}
+function joinRoom(){
+  myName=el('nameInput').value.trim();
+  let code=el('codeInput').value.trim();
+  if(!myName||!code){ showHomeError('Nama & kode harus diisi!'); return; }
+  if(!socketConnected){ showHomeError('Belum nyambung ke server! Tunggu bentar...'); return; }
+  socket.emit('joinRoom',{code,name:myName});
+}
 function joinRoom(){ myName=el('nameInput').value.trim(); let code=el('codeInput').value.trim(); if(!myName||!code){ showHomeError('Nama & kode harus diisi!'); return; } socket.emit('joinRoom',{code,name:myName}); }
 function startGame(){ socket.emit('startGame',{code:myCode}); }
 function playAgain(){ if(!myCode) return; socket.emit('playAgain',{code:myCode}); let b=document.getElementById('btnPlayAgain'); if(b){ b.disabled=true; b.innerText='⏳ Balik ke lobby...'; setTimeout(()=>{ if(el('gameScreen').style.display!=='none' && b){ b.disabled=false; b.innerText='⚙️ SETTING ULANG & MAIN LAGI'; } }, 3000); } let wb=document.getElementById('btnWinnerPlayAgain'); if(wb){ wb.disabled=true; wb.innerText='⏳ Balik ke lobby...'; setTimeout(()=>{ if(el('gameScreen').style.display!=='none' && wb){ wb.disabled=false; wb.innerText='⚙️ SETTING ULANG & MAIN LAGI'; } }, 3000); } }

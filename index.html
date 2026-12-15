@@ -325,26 +325,25 @@ input[type=password]{width:100%;padding:14px;border-radius:14px;border:1px solid
 </div>
 
 <div class="card" id="playCard" style="display:none">
-<div style="text-align:center;font-size:12px;color:#d8c8f0;margin-bottom:12px">Masukin Kode Desa...</div>
+<div style="text-align:center;font-size:12px;color:#d8c8f0;margin-bottom:12px">Pilih Desa yang buka, atau bikin desa baru:</div>
 <input type="text" id="nameInput" placeholder="Nama kamu..." maxlength="15" autocomplete="off" style="display:none">
-<input type="text" id="codeInput" placeholder="Kode Desa" maxlength="4" style="text-transform:uppercase" autocomplete="off">
-<div class="row2"><button class="btn btn-primary" id="btnCreate" onclick="createRoom()">🏠 BUAT DESA</button><button class="btn btn-dark" id="btnJoin" onclick="joinRoom()">🚪 GABUNG</button></div>
+
+<button class="btn btn-primary" id="btnCreate" onclick="createRoom()" style="width:100%">🏠 BUAT DESA PUBLIK</button> <div id="publicRoomList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><div style="opacity:.7;font-size:13px;text-align:center">⏳ Lagi nyari desa...</div></div> <button class="btn btn-dark" onclick="refreshRooms()" style="margin-top:8px;width:100%">🔄 Refresh Desa</button>
 <div id="homeError" style="display:none;color:#ff6a6a;font-size:12px;text-align:center;margin-top:10px"></div>
 <button class="btn btn-dark" style="margin-top:10px" onclick="openRules()">📜 LIHAT RULES DULU</button>
 </div></div></div>
 <div id="menuScreen" style="display:none"><div class="homeWrap">
 <div class="card" id="playCard">
-<div style="text-align:center;font-size:12px;color:#d8c8f0;margin-bottom:12px">Masukin Kode Desa...</div>
+<div style="text-align:center;font-size:12px;color:#d8c8f0;margin-bottom:12px">Pilih Desa yang buka, atau bikin desa baru:</div>
 <input type="text" id="nameInput" placeholder="Nama kamu..." maxlength="15" autocomplete="off" style="display:none">
-<input type="text" id="codeInput" placeholder="Kode Desa" maxlength="4" style="text-transform:uppercase" autocomplete="off">
-<div class="row2"><button class="btn btn-primary" id="btnCreate" onclick="createRoom()">🏠 BUAT DESA</button><button class="btn btn-dark" id="btnJoin" onclick="joinRoom()">🚪 GABUNG</button></div>
+
+<button class="btn btn-primary" id="btnCreate" onclick="createRoom()" style="width:100%">🏠 BUAT DESA PUBLIK</button> <div id="publicRoomList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px"><div style="opacity:.7;font-size:13px;text-align:center">⏳ Lagi nyari desa...</div></div> <button class="btn btn-dark" onclick="refreshRooms()" style="margin-top:8px;width:100%">🔄 Refresh Desa</button>
 <div id="homeError" style="display:none;color:#ff6a6a;font-size:12px;text-align:center;margin-top:10px"></div>
 <button class="btn btn-dark" style="margin-top:10px" onclick="openRules()">📜 LIHAT RULES DULU</button>
 </div>
 </div></div>
-<div id="lobbyScreen" style="display:none"><div class="lobbyWrap"><div class="card" style="text-align:center"><div style="font-size:11px;letter-spacing:2px;color:#b9a5d6">KODE DESA KAMU</div>
-<div class="codeBig" id="roomCodeBig">----</div>
-<button class="btn btn-dark btn-small" style="margin-top:8px" onclick="copyCode()">📋 Salin Kode</button>
+<div id="lobbyScreen" style="display:none"><div class="lobbyWrap"><div class="card" style="text-align:center"><div style="font-size:11px;letter-spacing:2px;color:#b9a5d6">DESA KAMU</div>
+<div class="codeBig" id="roomCodeBig" style="font-size:22px">-</div>
 <button class="btn btn-dark btn-small" style="margin-top:8px;background:rgba(255,0,0,.15);border-color:#ff4a4a" onclick="doLogout()">🚪 Logout Akun</button>
 </div>
 <div class="lobbyChatCard">
@@ -590,19 +589,35 @@ function showAnnouncement(a){ if(!a) return; let banner=el('announceBanner'); ba
 socket.on('connect', ()=>{ socketConnected=true; let s=el('connStatus'); s.classList.add('ok'); s.innerText='🟢 Tersambung ke server - siap main!'; setTimeout(()=>{ s.style.display='none'; },2500); });
 socket.on('disconnect', ()=>{ socketConnected=false; let s=el('connStatus'); s.style.display='block'; s.classList.remove('ok'); s.innerText='🔴 Putus dari server! Lagi nyambung ulang...'; });
 socket.on('reconnect', ()=>{ let s=el('connStatus'); s.classList.add('ok'); s.innerText='🟢 Nyambung lagi!'; setTimeout(()=>{ s.style.display='none'; },2000); });
-function createRoom(){
-  myName=el('nameInput').value.trim();
-  if(!myName){ showHomeError('Isi nama dulu!'); return; }
-  if(!socketConnected){ showHomeError('Belum nyambung ke server! Tunggu bentar...'); return; }
-  socket.emit('createRoom',{name:myName, isPrivate:false, maxPlayers:8, roomName:'Desa '+myName});
+function createRoom(){ myName=(MY_ACCOUNT&&MY_ACCOUNT.display_name)||el('nameInput').value.trim(); if(!myName){ showHomeError('Isi nama dulu!'); return; } if(!socketConnected){ showHomeError('Belum nyambung ke server!'); return; } socket.emit('createRoom',{name:myName, maxPlayers:8, roomName:'Desa '+myName}); }
+function joinRoomByCode(code){ myName=(MY_ACCOUNT&&MY_ACCOUNT.display_name)||el('nameInput').value.trim(); if(!myName){ showHomeError('Isi nama dulu!'); return; } socket.emit('joinRoom',{code:code, name:myName}); }
+function refreshRooms(){ if(socketConnected) socket.emit('getPublicRooms'); fetch('/api/rooms').then(r=>r.json()).then(renderPublicRooms).catch(()=>{}); }
+function renderPublicRooms(list){ let box=el('publicRoomList'); if(!box) return; if(!list||!list.length){ box.innerHTML='<div style="opacity:.7;font-size:13px;text-align:center">Belum ada desa. Yuk bikin satu!</div>'; return; } box.innerHTML=list.map(r=>`<div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>${r.name}</b><br><span style="font-size:12px;opacity:.8">Host: ${r.host} • ${r.count}/${r.maxPlayers}</span></div><button onclick="joinRoomByCode('${r.code}')" class="btn btn-primary" style="padding:8px 14px;width:auto">GABUNG</button></div>`).join(''); }
+socket.on('publicRoomsUpdate', renderPublicRooms);
+setInterval(()=>{ if(socketConnected && el('menuScreen') && el('menuScreen').style.display!=='none') refreshRooms(); }, 5000);
+function refreshRooms(){
+  if(socketConnected) socket.emit('getPublicRooms');
+  // Fallback kalau socket belum nyambung, pakai API
+  fetch('/api/rooms').then(r=>r.json()).then(renderPublicRooms).catch(()=>{});
 }
-function joinRoom(){
-  myName=el('nameInput').value.trim();
-  let code=el('codeInput').value.trim();
-  if(!myName||!code){ showHomeError('Nama & kode harus diisi!'); return; }
-  if(!socketConnected){ showHomeError('Belum nyambung ke server! Tunggu bentar...'); return; }
-  socket.emit('joinRoom',{code,name:myName});
+function renderPublicRooms(list){
+  let box=el('publicRoomList');
+  if(!box) return;
+  if(!list || list.length===0){
+    box.innerHTML='<div style="opacity:.7;font-size:13px">Belum ada desa. Yuk bikin satu!</div>';
+    return;
+  }
+  box.innerHTML=list.map(r=>`
+    <div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div><b>${r.name}</b><br><span style="font-size:12px;opacity:.8">Host: ${r.host} • ${r.count}/${r.maxPlayers} pemain</span></div>
+      <button onclick="joinRoomByCode('${r.code}')" style="padding:8px 14px" class="btn btn-green">GABUNG</button>
+    </div>
+  `).join('');
 }
+// Terima update list dari server secara realtime
+socket.on('publicRoomsUpdate', renderPublicRooms);
+socket.on('connect', ()=>{ refreshRooms(); });
+setInterval(()=>{ if(socketConnected) refreshRooms(); }, 5000);
 function joinRoom(){ myName=el('nameInput').value.trim(); let code=el('codeInput').value.trim(); if(!myName||!code){ showHomeError('Nama & kode harus diisi!'); return; } socket.emit('joinRoom',{code,name:myName}); }
 function startGame(){ socket.emit('startGame',{code:myCode}); }
 function playAgain(){ if(!myCode) return; socket.emit('playAgain',{code:myCode}); let b=document.getElementById('btnPlayAgain'); if(b){ b.disabled=true; b.innerText='⏳ Balik ke lobby...'; setTimeout(()=>{ if(el('gameScreen').style.display!=='none' && b){ b.disabled=false; b.innerText='⚙️ SETTING ULANG & MAIN LAGI'; } }, 3000); } let wb=document.getElementById('btnWinnerPlayAgain'); if(wb){ wb.disabled=true; wb.innerText='⏳ Balik ke lobby...'; setTimeout(()=>{ if(el('gameScreen').style.display!=='none' && wb){ wb.disabled=false; wb.innerText='⚙️ SETTING ULANG & MAIN LAGI'; } }, 3000); } }
